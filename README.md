@@ -11,7 +11,7 @@ Given the URL or ID of a Chrome extension, ext-gaps automatically scrapes its pu
 - **Frontend**: Next.js 16 (App Router) + ShadCN UI
 - **Backend**: Next.js API Routes
 - **LLM**: Vercel AI SDK with OpenAI
-- **Scraping**: Firecrawl
+- **Scraping**: Chrome Web Store internal API (primary) + Firecrawl (fallback)
 - **Caching**: Upstash Redis
 
 ## Getting Started
@@ -40,6 +40,9 @@ UPSTASH_REDIS_REST_TOKEN=your_upstash_redis_token
 # This uses an undocumented Google API that may break without notice.
 # If enabled and the API fails, it will fall back to Firecrawl scraping.
 # USE_CWS_INTERNAL_API=true
+
+# Optional: Enable verbose debug logging
+# DEBUG_EXT_GAPS=true
 ```
 
 ### Installation
@@ -66,6 +69,14 @@ npm run build
 
 ```bash
 npm start
+```
+
+### Cache Management
+
+Clear all cached analyses:
+
+```bash
+npm run clear-cache
 ```
 
 ## Features (MVP)

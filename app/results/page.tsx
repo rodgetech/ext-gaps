@@ -1,30 +1,33 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { useEffect, useState, Suspense, useCallback } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { 
-  ArrowLeft, 
-  Clock, 
-  ExternalLink, 
-  AlertCircle, 
+import {
+  ArrowLeft,
+  Clock,
+  ExternalLink,
+  AlertCircle,
   CheckCircle2,
   Sparkles,
   RefreshCw,
   MessageSquare,
-  Database
+  Database,
 } from "lucide-react";
-import type { AnalyzeResponse, AnalyzeErrorResponse } from "@/app/api/analyze/route";
+import type {
+  AnalyzeResponse,
+  AnalyzeErrorResponse,
+} from "@/app/api/analyze/route";
 import { getTimeAgo } from "@/lib/cache";
 import { buildExtensionUrl } from "@/lib/extensionId";
 import { FeedbackForm } from "@/components/feedback-form";
 import { ReviewsModal } from "@/components/reviews-modal";
 
-// Extension icon with fallback for when external URLs fail to load
+/** Extension icon with fallback for when external URLs fail to load */
 function ExtensionIcon({ icon }: { icon: string | null }) {
   const [hasError, setHasError] = useState(false);
 
@@ -57,74 +60,47 @@ function ResultsContent() {
   const [data, setData] = useState<AnalyzeResponse["data"] | null>(null);
   const [fromCache, setFromCache] = useState(false);
 
+  /** Shared analyze function used by both initial load and retry */
+  const runAnalyze = useCallback(async () => {
+    if (!extensionInput) return;
+
+    setIsLoading(true);
+    setError(null);
+    setData(null);
+
+    try {
+      const response = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ extensionInput }),
+      });
+
+      const result = (await response.json()) as
+        | AnalyzeResponse
+        | AnalyzeErrorResponse;
+
+      if (!result.success) {
+        setError(result.error);
+      } else {
+        setData(result.data);
+        setFromCache(result.data.fromCache);
+      }
+    } catch {
+      setError("Failed to connect to the server. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [extensionInput]);
+
   useEffect(() => {
     if (!extensionInput) {
       router.push("/");
       return;
     }
+    runAnalyze();
+  }, [extensionInput, router, runAnalyze]);
 
-    const analyze = async () => {
-      setIsLoading(true);
-      setError(null);
-
-      try {
-        const response = await fetch("/api/analyze", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ extensionInput }),
-        });
-
-        const result = await response.json() as AnalyzeResponse | AnalyzeErrorResponse;
-
-        if (!result.success) {
-          setError(result.error);
-        } else {
-          setData(result.data);
-          setFromCache(result.data.fromCache);
-        }
-      } catch {
-        setError("Failed to connect to the server. Please try again.");
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    analyze();
-  }, [extensionInput, router]);
-
-  const handleRetry = () => {
-    if (extensionInput) {
-      setIsLoading(true);
-      setError(null);
-      setData(null);
-      
-      // Re-trigger the analysis
-      fetch("/api/analyze", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ extensionInput }),
-      })
-        .then((res) => res.json())
-        .then((result: AnalyzeResponse | AnalyzeErrorResponse) => {
-          if (!result.success) {
-            setError(result.error);
-          } else {
-            setData(result.data);
-            setFromCache(result.data.fromCache);
-          }
-        })
-        .catch(() => {
-          setError("Failed to connect to the server. Please try again.");
-        })
-        .finally(() => {
-          setIsLoading(false);
-        });
-    }
-  };
+  const handleRetry = () => runAnalyze();
 
   // Loading state
   if (isLoading) {
@@ -132,7 +108,10 @@ function ResultsContent() {
       <div className="min-h-screen bg-background">
         <div className="max-w-3xl mx-auto px-4 py-12">
           {/* Back button */}
-          <Link href="/" className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-8">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-8"
+          >
             <ArrowLeft className="w-4 h-4" />
             Back to search
           </Link>
@@ -151,7 +130,9 @@ function ResultsContent() {
             <CardContent className="space-y-6">
               <div className="flex items-center gap-3 text-primary">
                 <div className="w-5 h-5 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
-                <span className="text-sm font-medium">Analyzing user feedback...</span>
+                <span className="text-sm font-medium">
+                  Analyzing user feedback...
+                </span>
               </div>
               <div className="space-y-3">
                 <Skeleton className="h-4 w-full" />
@@ -176,7 +157,10 @@ function ResultsContent() {
       <div className="min-h-screen bg-background">
         <div className="max-w-3xl mx-auto px-4 py-12">
           {/* Back button */}
-          <Link href="/" className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-8">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-8"
+          >
             <ArrowLeft className="w-4 h-4" />
             Back to search
           </Link>
@@ -188,7 +172,7 @@ function ResultsContent() {
                 <AlertCircle className="h-4 w-4" />
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
-              
+
               <div className="flex gap-3">
                 <Button onClick={handleRetry} variant="outline">
                   <RefreshCw className="w-4 h-4 mr-2" />
@@ -214,7 +198,10 @@ function ResultsContent() {
       <div className="min-h-screen bg-background">
         <div className="max-w-3xl mx-auto px-4 py-12">
           {/* Back button */}
-          <Link href="/" className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-8">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-8"
+          >
             <ArrowLeft className="w-4 h-4" />
             Back to search
           </Link>
@@ -230,7 +217,7 @@ function ResultsContent() {
                     <h1 className="text-xl font-medium">
                       {data.extensionName || "Chrome Extension"}
                     </h1>
-                    <a 
+                    <a
                       href={extensionUrl}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -255,8 +242,8 @@ function ResultsContent() {
                     <span>From cache</span>
                   </div>
                 )}
-                <ReviewsModal 
-                  reviews={data.reviews} 
+                <ReviewsModal
+                  reviews={data.reviews}
                   negativeReviewCount={data.negativeReviewCount}
                 >
                   <button className="flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors cursor-pointer">
@@ -284,32 +271,48 @@ function ResultsContent() {
                   if (headerMatch) {
                     const level = headerMatch[1].length;
                     const text = headerMatch[2];
-                    
+
                     if (level <= 2) {
                       return (
-                        <h2 key={index} className="text-lg font-semibold mt-6 mb-3 text-primary">
+                        <h2
+                          key={index}
+                          className="text-lg font-semibold mt-6 mb-3 text-primary"
+                        >
                           {formatBoldText(text)}
                         </h2>
                       );
                     }
                     return (
-                      <h3 key={index} className="text-base font-semibold mt-5 mb-2 text-primary">
+                      <h3
+                        key={index}
+                        className="text-base font-semibold mt-5 mb-2 text-primary"
+                      >
                         {formatBoldText(text)}
                       </h3>
                     );
                   }
-                  
+
                   // Handle bold headers like **Header**
-                  if (paragraph.startsWith("**") && paragraph.endsWith("**") && !paragraph.slice(2, -2).includes("**")) {
+                  if (
+                    paragraph.startsWith("**") &&
+                    paragraph.endsWith("**") &&
+                    !paragraph.slice(2, -2).includes("**")
+                  ) {
                     return (
-                      <h3 key={index} className="text-base font-semibold mt-5 mb-2 text-primary">
+                      <h3
+                        key={index}
+                        className="text-base font-semibold mt-5 mb-2 text-primary"
+                      >
                         {paragraph.slice(2, -2)}
                       </h3>
                     );
                   }
-                  
+
                   // Handle list items
-                  if (paragraph.startsWith("- ") || paragraph.startsWith("* ")) {
+                  if (
+                    paragraph.startsWith("- ") ||
+                    paragraph.startsWith("* ")
+                  ) {
                     return (
                       <li key={index} className="ml-4 mb-2 list-disc">
                         {formatBoldText(paragraph.slice(2))}
@@ -323,7 +326,7 @@ function ResultsContent() {
                       </li>
                     );
                   }
-                  
+
                   // Regular paragraphs
                   if (paragraph.trim()) {
                     return (
@@ -372,13 +375,14 @@ function formatBoldText(text: string): React.ReactNode {
 
 export default function ResultsPage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
-      </div>
-    }>
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-background flex items-center justify-center">
+          <div className="w-8 h-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+        </div>
+      }
+    >
       <ResultsContent />
     </Suspense>
   );
 }
-

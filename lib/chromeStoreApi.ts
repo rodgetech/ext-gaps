@@ -7,27 +7,51 @@
  *
  * The Chrome Web Store uses Google's batchexecute RPC system.
  * We discovered the endpoint and RPC ID through browser network inspection.
+ *
+ * ## API Details
+ *
+ * Endpoint: https://chromewebstore.google.com/_/ChromeWebStoreConsumerFeUi/data/batchexecute
+ *
+ * RPC IDs (discovered via network inspection):
+ * - xY2Ddd: Extension details (name, icon, rating, etc.)
+ * - x1DgCd: Reviews list with pagination
+ *
+ * ## Response Shapes (array index positions)
+ *
+ * Extension Details (xY2Ddd):
+ *   data[0] = [extensionId, iconUrl, name, rating, ratingCount, ...]
+ *             [0]          [1]      [2]   [3]     [4]
+ *
+ * Reviews (x1DgCd):
+ *   data[0] = [nextPageToken]
+ *   data[1] = array of reviews, each:
+ *     [reviewId, [authorName, authorImageUrl], rating, text, [timestamp, ...], ...]
+ *     [0]       [1][0]       [1][1]            [2]     [3]   [4][0]
  */
 
+import { log } from "./logger";
+
+/**
+ * Review data from Chrome Web Store internal API
+ * Only includes fields that are actually used downstream
+ */
 export interface CWSReview {
   reviewId: string;
   author: string;
   rating: number; // 1-5
   date: string; // ISO date string
   text: string;
-  language?: string;
-  helpfulCount?: number;
-  userImage?: string;
 }
 
-export interface CWSReviewsResult {
+// Internal result types (not exported - used only within this module)
+interface CWSReviewsResult {
   success: true;
   reviews: CWSReview[];
   nextPageToken?: string;
   totalCount?: number;
 }
 
-export interface CWSReviewsError {
+interface CWSReviewsError {
   success: false;
   error: string;
   code: "API_ERROR" | "PARSE_ERROR" | "NETWORK_ERROR" | "UNKNOWN_ERROR";
@@ -190,17 +214,15 @@ export async function fetchExtensionDetails(extensionId: string): Promise<{
 
   try {
     const data = result.data as unknown[];
-    // Parse the extension details response
-    // The data is nested: [[id, iconUrl, name, rating, ratingCount, ...], ...]
-    // So we need to access data[0] first
+    // Response shape (see module header): data[0] = [id, iconUrl, name, rating, ratingCount, ...]
     const extInfo = data[0] as unknown[];
     if (Array.isArray(extInfo) && extInfo.length > 4) {
       return {
         success: true,
-        name: extInfo[2] as string,
-        icon: extInfo[1] as string,
-        rating: extInfo[3] as number,
-        ratingCount: extInfo[4] as number,
+        name: extInfo[2] as string, // [2] = extension name
+        icon: extInfo[1] as string, // [1] = icon URL
+        rating: extInfo[3] as number, // [3] = average rating
+        ratingCount: extInfo[4] as number, // [4] = total rating count
       };
     }
     return { success: false, error: "Unexpected response format" };
@@ -256,7 +278,7 @@ export async function fetchReviewsFromAPI(
   const result = await batchExecute(RPC_ID_REVIEWS, params, `${language}-US`);
 
   if (!result.success) {
-    console.log(`[CWS API] Request failed: ${result.error}`);
+    log.debug("CWS API", `Request failed: ${result.error}`);
     return {
       success: false,
       error: result.error || "API request failed",
@@ -274,9 +296,7 @@ export async function fetchReviewsFromAPI(
 
   try {
     const parsed = parseReviewsResponse(result.data);
-    console.log(
-      `[CWS API] Successfully fetched ${parsed.reviews.length} reviews using internal API`
-    );
+    log.debug("CWS API", `Fetched ${parsed.reviews.length} reviews`);
     return {
       success: true,
       reviews: parsed.reviews,
@@ -284,8 +304,9 @@ export async function fetchReviewsFromAPI(
       totalCount: parsed.reviews.length,
     };
   } catch (parseError) {
-    console.log(
-      `[CWS API] Parse error: ${
+    log.warn(
+      "CWS API",
+      `Parse error: ${
         parseError instanceof Error ? parseError.message : "unknown"
       }`
     );
@@ -335,39 +356,32 @@ function parseReviewsResponse(data: unknown): {
     if (!Array.isArray(reviewData)) continue;
 
     try {
-      // Format: [reviewId, [authorName, authorImageUrl], rating, reviewText, [ts1, ts2], [ts3, ts4], ...more fields..., language, extensionId]
+      // Array positions (see module header for full documentation):
+      // [0]: reviewId (string)
+      // [1]: [authorName, authorImageUrl] (array)
+      // [2]: rating (number, 1-5)
+      // [3]: text (string)
+      // [4]: [timestamp, ...] (array, first element is Unix seconds)
       const reviewId = reviewData[0] as string;
       const authorInfo = reviewData[1] as [string, string] | undefined;
       const rating = reviewData[2] as number;
       const text = reviewData[3] as string;
       const timestamp = reviewData[4] as [number, number] | undefined;
-      const language = reviewData[13] as string | undefined;
 
-      // Extract author name and image
       const author = authorInfo?.[0] || "Anonymous";
-      const userImage = authorInfo?.[1] || undefined;
 
-      // Convert timestamp to ISO date string
-      // The timestamp appears to be in a custom format - first number is seconds since some epoch
+      // Convert Unix timestamp (seconds) to ISO date string
       let date = new Date().toISOString();
       if (timestamp && Array.isArray(timestamp) && timestamp[0]) {
-        // The timestamp seems to be seconds since Unix epoch
         const seconds = timestamp[0];
+        // Sanity check: must be a valid Unix timestamp (year 2001-2033 range)
         if (seconds > 1000000000 && seconds < 2000000000) {
           date = new Date(seconds * 1000).toISOString();
         }
       }
 
       if (reviewId && typeof rating === "number" && text) {
-        reviews.push({
-          reviewId,
-          author,
-          rating,
-          date,
-          text,
-          language,
-          userImage,
-        });
+        reviews.push({ reviewId, author, rating, date, text });
       }
     } catch {
       // Skip malformed review entries
@@ -418,8 +432,9 @@ export async function fetchAllReviews(
     if (!result.success) {
       // If we already have some reviews, return them
       if (allReviews.length > 0) {
-        console.log(
-          `[CWS API] Stopped after ${pagesLoaded} pages due to error: ${result.error}`
+        log.debug(
+          "CWS API",
+          `Stopped after ${pagesLoaded} pages: ${result.error}`
         );
         return {
           success: true,
@@ -444,8 +459,9 @@ export async function fetchAllReviews(
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
 
-  console.log(
-    `[CWS API] Fetched ${allReviews.length} total reviews from ${pagesLoaded} pages`
+  log.info(
+    "CWS API",
+    `Fetched ${allReviews.length} reviews from ${pagesLoaded} pages`
   );
 
   return {
@@ -453,17 +469,4 @@ export async function fetchAllReviews(
     reviews: allReviews,
     totalCount: allReviews.length,
   };
-}
-
-/**
- * Check if the internal API is available and working
- * Uses the extension details endpoint as a health check
- */
-export async function checkAPIHealth(extensionId: string): Promise<boolean> {
-  try {
-    const result = await fetchExtensionDetails(extensionId);
-    return result.success;
-  } catch {
-    return false;
-  }
 }

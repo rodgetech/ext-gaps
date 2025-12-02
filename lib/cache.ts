@@ -5,6 +5,7 @@
  */
 
 import { getRedisClient } from "./redis";
+import { log } from "./logger";
 
 // Default TTL: 7 days in seconds
 const DEFAULT_TTL_SECONDS = 7 * 24 * 60 * 60;
@@ -52,7 +53,7 @@ export async function getCachedAnalysis(
     const data = await redis.get<CachedAnalysis>(key);
     return data;
   } catch (error) {
-    console.error("Error retrieving cached analysis:", error);
+    log.error("Cache", "Error retrieving cached analysis", error);
     return null;
   }
 }
@@ -74,7 +75,7 @@ export async function setCachedAnalysis(
     const key = buildCacheKey(extensionId);
     await redis.set(key, data, { ex: ttlSeconds });
   } catch (error) {
-    console.error("Error caching analysis:", error);
+    log.error("Cache", "Error caching analysis", error);
     // Don't throw - caching failure shouldn't break the main flow
   }
 }
@@ -90,7 +91,7 @@ export async function deleteCachedAnalysis(extensionId: string): Promise<void> {
     const key = buildCacheKey(extensionId);
     await redis.del(key);
   } catch (error) {
-    console.error("Error deleting cached analysis:", error);
+    log.error("Cache", "Error deleting cached analysis", error);
   }
 }
 
@@ -124,7 +125,7 @@ export async function deleteAllCachedAnalyses(): Promise<number> {
     await redis.del(...keys);
     return keys.length;
   } catch (error) {
-    console.error("Error deleting all cached analyses:", error);
+    log.error("Cache", "Error deleting all cached analyses", error);
     return 0;
   }
 }

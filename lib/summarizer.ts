@@ -14,12 +14,12 @@ export interface SummaryResult {
   generatedAt: string;
 }
 
-export interface SummaryError {
+interface SummaryError {
   success: false;
   error: string;
 }
 
-export type GenerateSummaryResult = 
+type GenerateSummaryResult = 
   | { success: true; summary: SummaryResult }
   | SummaryError;
 

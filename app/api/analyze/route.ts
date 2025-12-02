@@ -36,6 +36,7 @@ import {
   fetchExtensionDetails,
   CWSReview,
 } from "@/lib/chromeStoreApi";
+import { log } from "@/lib/logger";
 
 // Feature flag to enable/disable the internal API
 // Set USE_CWS_INTERNAL_API=true to enable
@@ -168,14 +169,14 @@ export async function POST(
 
     // Strategy 1: Try Chrome Web Store internal API (if enabled)
     if (USE_INTERNAL_API) {
-      console.log(`[Analyze] Trying internal API for ${extensionId}...`);
+      log.debug("Analyze", `Trying internal API for ${extensionId}`);
 
       // First get extension details (this is more reliable)
       const detailsResult = await fetchExtensionDetails(extensionId);
       if (detailsResult.success) {
         extensionName = detailsResult.name || null;
         extensionIcon = detailsResult.icon || null;
-        console.log(`[Analyze] Got extension details: ${extensionName}`);
+        log.debug("Analyze", `Got details: ${extensionName}`);
       }
 
       // Try to get reviews from internal API (fetch multiple pages)
@@ -186,9 +187,6 @@ export async function POST(
       });
 
       if (apiResult.success && apiResult.reviews.length > 0) {
-        console.log(
-          `[Analyze] Internal API returned ${apiResult.reviews.length} reviews`
-        );
         usedInternalAPI = true;
         totalReviewCount = apiResult.totalCount || apiResult.reviews.length;
 
@@ -200,15 +198,13 @@ export async function POST(
           text: r.text,
         }));
       } else {
-        console.log(
-          `[Analyze] Internal API failed or returned no reviews, falling back to Firecrawl`
-        );
+        log.debug("Analyze", "Internal API failed, falling back to Firecrawl");
       }
     }
 
     // Strategy 2: Fallback to Firecrawl scraping
     if (!usedInternalAPI) {
-      console.log(`[Analyze] Using Firecrawl for ${extensionId}...`);
+      log.debug("Analyze", `Using Firecrawl for ${extensionId}`);
 
       const scrapeResult = await scrapeExtensionReviews(extensionId);
 
@@ -269,11 +265,12 @@ export async function POST(
       analyzedAt = summaryResult.summary.generatedAt;
     }
 
-    // Log which method was used
-    console.log(
-      `[Analyze] Completed analysis for ${extensionId} using ${
-        usedInternalAPI ? "internal API" : "Firecrawl"
-      }. Found ${negativeReviews.length} negative reviews.`
+    // Log which method was used (always shown - useful for monitoring)
+    log.info(
+      "Analyze",
+      `${extensionId}: ${negativeReviews.length} negative reviews via ${
+        usedInternalAPI ? "API" : "Firecrawl"
+      }`
     );
 
     // Prepare cache data
@@ -316,7 +313,7 @@ export async function POST(
       },
     });
   } catch (error) {
-    console.error("Analyze API error:", error);
+    log.error("Analyze", "Unexpected error", error);
 
     return NextResponse.json(
       {

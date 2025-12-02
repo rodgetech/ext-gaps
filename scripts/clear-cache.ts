@@ -7,14 +7,14 @@
  */
 
 import * as dotenv from "dotenv";
-import { Redis } from "@upstash/redis";
 
-// Load .env.local
+// Load .env.local before importing cache module
 dotenv.config({ path: ".env.local" });
 
-const CACHE_PREFIX = "ext-gaps:extension:";
+// Import after env is loaded
+import { deleteAllCachedAnalyses } from "../lib/cache";
 
-async function clearAllCache() {
+async function main() {
   if (
     !process.env.UPSTASH_REDIS_REST_URL ||
     !process.env.UPSTASH_REDIS_REST_TOKEN
@@ -25,17 +25,9 @@ async function clearAllCache() {
     process.exit(1);
   }
 
-  const redis = new Redis({
-    url: process.env.UPSTASH_REDIS_REST_URL,
-    token: process.env.UPSTASH_REDIS_REST_TOKEN,
-  });
-
-  console.log("Flushing all keys from Redis...");
-
-  // Just flush the entire database - simpler and faster
-  await redis.flushdb();
-
-  console.log("✅ Cache cleared!");
+  console.log("Clearing cached analyses...");
+  const count = await deleteAllCachedAnalyses();
+  console.log(`✅ Cleared ${count} cached analyses`);
 }
 
-clearAllCache().catch(console.error);
+main().catch(console.error);

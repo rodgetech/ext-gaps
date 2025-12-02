@@ -13,6 +13,7 @@
 
 import FirecrawlApp from "@mendable/firecrawl-js";
 import { buildExtensionUrl, buildReviewsUrl } from "./extensionId";
+import { log } from "./logger";
 
 // Singleton Firecrawl client
 let firecrawl: FirecrawlApp | null = null;
@@ -33,14 +34,14 @@ function getFirecrawlClient(): FirecrawlApp {
   return firecrawl;
 }
 
-export interface ScrapeResult {
+interface ScrapeResult {
   success: true;
   markdown: string;
   extensionName: string | null;
   extensionIcon: string | null;
 }
 
-export interface ScrapeError {
+interface ScrapeError {
   success: false;
   error: string;
 }
@@ -61,7 +62,7 @@ export async function scrapeExtensionReviews(
   try {
     // Scrape the main extension page for metadata
     const mainUrl = buildExtensionUrl(extensionId);
-    console.log("Scraping main page for metadata:", mainUrl);
+    log.debug("Firecrawl", `Scraping main page: ${mainUrl}`);
 
     const mainResult = await client.scrapeUrl(mainUrl, {
       formats: ["markdown"],
@@ -81,7 +82,7 @@ export async function scrapeExtensionReviews(
 
     // Scrape the reviews page
     const reviewsUrl = buildReviewsUrl(extensionId);
-    console.log("Scraping reviews from:", reviewsUrl);
+    log.debug("Firecrawl", `Scraping reviews: ${reviewsUrl}`);
 
     const reviewsResult = await client.scrapeUrl(reviewsUrl, {
       formats: ["markdown"],
@@ -92,7 +93,7 @@ export async function scrapeExtensionReviews(
     if (!reviewsResult.success) {
       // If reviews page fails, try using main page content as fallback
       if (mainResult.success && mainResult.markdown) {
-        console.log("Reviews page failed, using main page content");
+        log.debug("Firecrawl", "Reviews page failed, using main page fallback");
         return {
           success: true,
           markdown: mainResult.markdown,
@@ -128,9 +129,7 @@ export async function scrapeExtensionReviews(
       };
     }
 
-    console.log(
-      `Successfully scraped reviews, content length: ${markdown.length}`
-    );
+    log.info("Firecrawl", `Scraped ${markdown.length} chars of content`);
 
     return {
       success: true,
@@ -139,7 +138,7 @@ export async function scrapeExtensionReviews(
       extensionIcon,
     };
   } catch (error) {
-    console.error("Firecrawl scraping error:", error);
+    log.error("Firecrawl", "Scraping error", error);
 
     // Handle specific error types
     if (error instanceof Error) {
