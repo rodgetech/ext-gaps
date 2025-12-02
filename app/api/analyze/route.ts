@@ -6,10 +6,11 @@
  * Orchestrates the full analysis flow:
  * 1. Validate input (URL or extension ID)
  * 2. Check cache
- * 3. Scrape reviews if cache miss
- * 4. Parse and filter negative reviews
- * 5. Generate LLM summary
- * 6. Cache and return results
+ * 3. Try Chrome Web Store internal API first (if enabled)
+ * 4. Fall back to Firecrawl scraping if API fails
+ * 5. Parse and filter negative reviews
+ * 6. Generate LLM summary
+ * 7. Cache and return results
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -20,12 +21,25 @@ import {
   CachedAnalysis,
 } from "@/lib/cache";
 import { scrapeExtensionReviews } from "@/lib/firecrawl";
-import { parseReviewsFromMarkdown, filterNegativeReviews } from "@/lib/reviews";
+import {
+  parseReviewsFromMarkdown,
+  filterNegativeReviews,
+  Review,
+} from "@/lib/reviews";
 import {
   generateReviewSummary,
   generatePositiveMessage,
 } from "@/lib/summarizer";
 import { checkRateLimit, getClientIp } from "@/lib/ratelimit";
+import {
+  fetchAllReviews,
+  fetchExtensionDetails,
+  CWSReview,
+} from "@/lib/chromeStoreApi";
+
+// Feature flag to enable/disable the internal API
+// Set USE_CWS_INTERNAL_API=true to enable
+const USE_INTERNAL_API = process.env.USE_CWS_INTERNAL_API === "true";
 
 export interface AnalyzeRequest {
   extensionInput: string;
@@ -145,38 +159,99 @@ export async function POST(
       });
     }
 
-    // Scrape extension reviews
-    const scrapeResult = await scrapeExtensionReviews(extensionId);
+    // Try to get reviews - first via internal API, then fallback to Firecrawl
+    let allReviews: Review[] = [];
+    let totalReviewCount = 0;
+    let extensionName: string | null = null;
+    let extensionIcon: string | null = null;
+    let usedInternalAPI = false;
 
-    if (!scrapeResult.success) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: scrapeResult.error,
-          code: "SCRAPE_FAILED",
-        },
-        { status: 502 }
-      );
+    // Strategy 1: Try Chrome Web Store internal API (if enabled)
+    if (USE_INTERNAL_API) {
+      console.log(`[Analyze] Trying internal API for ${extensionId}...`);
+
+      // First get extension details (this is more reliable)
+      const detailsResult = await fetchExtensionDetails(extensionId);
+      if (detailsResult.success) {
+        extensionName = detailsResult.name || null;
+        extensionIcon = detailsResult.icon || null;
+        console.log(`[Analyze] Got extension details: ${extensionName}`);
+      }
+
+      // Try to get reviews from internal API (fetch multiple pages)
+      const apiResult = await fetchAllReviews(extensionId, {
+        maxReviews: 100,
+        maxPages: 5,
+        sortBy: "recent",
+      });
+
+      if (apiResult.success && apiResult.reviews.length > 0) {
+        console.log(
+          `[Analyze] Internal API returned ${apiResult.reviews.length} reviews`
+        );
+        usedInternalAPI = true;
+        totalReviewCount = apiResult.totalCount || apiResult.reviews.length;
+
+        // Convert CWSReview to Review format
+        allReviews = apiResult.reviews.map((r: CWSReview) => ({
+          author: r.author,
+          date: r.date,
+          rating: r.rating,
+          text: r.text,
+        }));
+      } else {
+        console.log(
+          `[Analyze] Internal API failed or returned no reviews, falling back to Firecrawl`
+        );
+      }
     }
 
-    // Parse reviews from scraped markdown
-    const parsedReviews = parseReviewsFromMarkdown(scrapeResult.markdown);
+    // Strategy 2: Fallback to Firecrawl scraping
+    if (!usedInternalAPI) {
+      console.log(`[Analyze] Using Firecrawl for ${extensionId}...`);
+
+      const scrapeResult = await scrapeExtensionReviews(extensionId);
+
+      if (!scrapeResult.success) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: scrapeResult.error,
+            code: "SCRAPE_FAILED",
+          },
+          { status: 502 }
+        );
+      }
+
+      // Use scraped extension metadata if we don't have it from API
+      if (!extensionName) {
+        extensionName = scrapeResult.extensionName;
+      }
+      if (!extensionIcon) {
+        extensionIcon = scrapeResult.extensionIcon;
+      }
+
+      // Parse reviews from scraped markdown
+      const parsedReviews = parseReviewsFromMarkdown(scrapeResult.markdown);
+      allReviews = parsedReviews.reviews;
+      totalReviewCount = parsedReviews.totalCount;
+    }
 
     // Filter to negative reviews only (rating <= 3)
-    const negativeReviews = filterNegativeReviews(parsedReviews.reviews);
+    const negativeReviews = filterNegativeReviews(allReviews);
 
     let summaryText: string;
     let analyzedAt: string;
 
     if (negativeReviews.length === 0) {
       // No negative reviews - generate positive message
-      summaryText = generatePositiveMessage(scrapeResult.extensionName);
+      summaryText = generatePositiveMessage(extensionName);
       analyzedAt = new Date().toISOString();
     } else {
       // Generate LLM summary
       const summaryResult = await generateReviewSummary(
         negativeReviews,
-        scrapeResult.extensionName
+        extensionName
       );
 
       if (!summaryResult.success) {
@@ -194,13 +269,20 @@ export async function POST(
       analyzedAt = summaryResult.summary.generatedAt;
     }
 
+    // Log which method was used
+    console.log(
+      `[Analyze] Completed analysis for ${extensionId} using ${
+        usedInternalAPI ? "internal API" : "Firecrawl"
+      }. Found ${negativeReviews.length} negative reviews.`
+    );
+
     // Prepare cache data
     const cacheData: CachedAnalysis = {
       extensionId,
-      extensionName: scrapeResult.extensionName,
-      extensionIcon: scrapeResult.extensionIcon,
+      extensionName,
+      extensionIcon,
       summaryText,
-      reviewCount: parsedReviews.totalCount,
+      reviewCount: totalReviewCount,
       negativeReviewCount: negativeReviews.length,
       reviews: negativeReviews.map((r) => ({
         author: r.author,
@@ -218,10 +300,10 @@ export async function POST(
       success: true,
       data: {
         extensionId,
-        extensionName: scrapeResult.extensionName,
-        extensionIcon: scrapeResult.extensionIcon,
+        extensionName,
+        extensionIcon,
         summaryText,
-        reviewCount: parsedReviews.totalCount,
+        reviewCount: totalReviewCount,
         negativeReviewCount: negativeReviews.length,
         reviews: negativeReviews.map((r) => ({
           author: r.author,

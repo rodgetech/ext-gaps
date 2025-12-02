@@ -35,6 +35,11 @@ OPENAI_API_KEY=your_openai_api_key
 # Upstash Redis (https://upstash.com)
 UPSTASH_REDIS_REST_URL=your_upstash_redis_url
 UPSTASH_REDIS_REST_TOKEN=your_upstash_redis_token
+
+# Optional: Enable Chrome Web Store internal API (experimental)
+# This uses an undocumented Google API that may break without notice.
+# If enabled and the API fails, it will fall back to Firecrawl scraping.
+# USE_CWS_INTERNAL_API=true
 ```
 
 ### Installation

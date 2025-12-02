@@ -1,6 +1,6 @@
 /**
  * Cache utilities for ext-gaps
- * 
+ *
  * Handles caching of extension analysis results in Upstash Redis.
  */
 
@@ -39,7 +39,7 @@ function buildCacheKey(extensionId: string): string {
 
 /**
  * Retrieves cached analysis for an extension
- * 
+ *
  * @param extensionId - The Chrome extension ID
  * @returns The cached analysis or null if not found/expired
  */
@@ -59,7 +59,7 @@ export async function getCachedAnalysis(
 
 /**
  * Stores analysis result in cache
- * 
+ *
  * @param extensionId - The Chrome extension ID
  * @param data - The analysis data to cache
  * @param ttlSeconds - Time-to-live in seconds (default: 7 days)
@@ -81,7 +81,7 @@ export async function setCachedAnalysis(
 
 /**
  * Deletes cached analysis for an extension (useful for testing)
- * 
+ *
  * @param extensionId - The Chrome extension ID
  */
 export async function deleteCachedAnalysis(extensionId: string): Promise<void> {
@@ -95,8 +95,43 @@ export async function deleteCachedAnalysis(extensionId: string): Promise<void> {
 }
 
 /**
+ * Deletes all cached analyses (useful for testing)
+ *
+ * @returns Number of keys deleted
+ */
+export async function deleteAllCachedAnalyses(): Promise<number> {
+  try {
+    const redis = getRedisClient();
+    // Scan for all keys with our prefix
+    const keys: string[] = [];
+    // Upstash Redis uses a string cursor for SCAN
+    let cursor = "0";
+
+    do {
+      const [nextCursor, pageKeys] = await redis.scan(cursor, {
+        match: `${CACHE_PREFIX}*`,
+        count: 100,
+      });
+      cursor = nextCursor;
+      keys.push(...pageKeys);
+    } while (cursor !== "0");
+
+    if (keys.length === 0) {
+      return 0;
+    }
+
+    // Delete all found keys
+    await redis.del(...keys);
+    return keys.length;
+  } catch (error) {
+    console.error("Error deleting all cached analyses:", error);
+    return 0;
+  }
+}
+
+/**
  * Calculates how long ago the analysis was performed
- * 
+ *
  * @param analyzedAt - ISO timestamp of when analysis was performed
  * @returns Human-readable time ago string
  */
@@ -104,7 +139,7 @@ export function getTimeAgo(analyzedAt: string): string {
   const now = new Date();
   const analyzed = new Date(analyzedAt);
   const diffMs = now.getTime() - analyzed.getTime();
-  
+
   const minutes = Math.floor(diffMs / (1000 * 60));
   const hours = Math.floor(diffMs / (1000 * 60 * 60));
   const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
@@ -119,4 +154,3 @@ export function getTimeAgo(analyzedAt: string): string {
     return `${days} day${days === 1 ? "" : "s"} ago`;
   }
 }
-
