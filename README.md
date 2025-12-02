@@ -1,6 +1,6 @@
 # ext-gaps
 
-A competitive research tool that reveals gaps in Chrome extensions by analyzing real user complaints.
+A competitive research tool that reveals gaps in Chrome extensions by analyzing real user complaints. By Me.
 
 ## Overview
 
