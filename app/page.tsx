@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Search, Sparkles, TrendingUp, Zap, AlertCircle } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 // Example extensions for quick testing
 // Using local icons from /public folder
@@ -57,7 +58,12 @@ export default function Home() {
     <div className="min-h-screen grid-bg">
       {/* Gradient overlay */}
       <div className="fixed inset-0 bg-gradient-to-br from-background via-background to-primary/5 pointer-events-none" />
-      
+
+      {/* Theme toggle */}
+      <div className="fixed top-4 right-4 z-20">
+        <ThemeToggle />
+      </div>
+
       <main className="relative z-10 flex flex-col items-center justify-center min-h-screen px-4 py-16">
         {/* Hero Section */}
         <div className="max-w-2xl mx-auto text-center space-y-8">
@@ -69,16 +75,15 @@ export default function Home() {
 
           {/* Title */}
           <h1 className="text-5xl md:text-6xl lg:text-7xl font-normal tracking-tight">
-            Find the{" "}
-            <span className="gradient-text italic">gaps</span>
+            Find the <span className="gradient-text italic">gaps</span>
             <br />
             in Chrome extensions
           </h1>
 
           {/* Subtitle */}
           <p className="text-lg md:text-xl text-muted-foreground max-w-lg mx-auto leading-relaxed">
-            Analyze real user complaints to discover product opportunities. 
-            Turn negative reviews into your next startup idea.
+            Analyze real user complaints to discover product opportunities. Turn
+            negative reviews into your next startup idea.
           </p>
 
           {/* Search Form */}
@@ -100,8 +105,8 @@ export default function Home() {
                     disabled={isLoading}
                   />
                 </div>
-                <Button 
-                  type="submit" 
+                <Button
+                  type="submit"
                   size="lg"
                   className="h-14 px-8 text-base font-medium rounded-xl"
                   disabled={isLoading}

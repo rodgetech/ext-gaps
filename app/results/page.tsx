@@ -18,6 +18,7 @@ import {
   MessageSquare,
   Database,
 } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-toggle";
 import type {
   AnalyzeResponse,
   AnalyzeErrorResponse,
@@ -106,6 +107,9 @@ function ResultsContent() {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background">
+        <div className="fixed top-4 right-4 z-20">
+          <ThemeToggle />
+        </div>
         <div className="max-w-3xl mx-auto px-4 py-12">
           {/* Back button */}
           <Link
@@ -155,6 +159,9 @@ function ResultsContent() {
   if (error) {
     return (
       <div className="min-h-screen bg-background">
+        <div className="fixed top-4 right-4 z-20">
+          <ThemeToggle />
+        </div>
         <div className="max-w-3xl mx-auto px-4 py-12">
           {/* Back button */}
           <Link
@@ -196,6 +203,9 @@ function ResultsContent() {
 
     return (
       <div className="min-h-screen bg-background">
+        <div className="fixed top-4 right-4 z-20">
+          <ThemeToggle />
+        </div>
         <div className="max-w-3xl mx-auto px-4 py-12">
           {/* Back button */}
           <Link
