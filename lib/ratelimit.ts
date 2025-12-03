@@ -2,14 +2,20 @@
  * Rate limiting utilities using Upstash
  * 
  * Provides per-IP rate limiting to prevent abuse.
+ * - Development: 10 requests per minute
+ * - Production: 3 requests per day (to protect API credits)
  */
 
 import { Ratelimit } from "@upstash/ratelimit";
 import { getRedisClient } from "./redis";
 
-// Rate limit: 10 requests per minute per IP
-const RATE_LIMIT_REQUESTS = 10;
-const RATE_LIMIT_WINDOW = "1 m";
+// Rate limit configuration based on environment
+const IS_DEVELOPMENT = process.env.NODE_ENV === "development";
+
+// Development: 10 requests per minute (for testing)
+// Production: 3 requests per day (to protect credits)
+const RATE_LIMIT_REQUESTS = IS_DEVELOPMENT ? 10 : 3;
+const RATE_LIMIT_WINDOW = IS_DEVELOPMENT ? "1 m" : "1 d";
 
 // Singleton rate limiter
 let ratelimit: Ratelimit | null = null;
@@ -56,11 +62,13 @@ export async function checkRateLimit(identifier: string): Promise<RateLimitResul
   } catch (error) {
     console.error("Rate limit check error:", error);
     // On error, allow the request to proceed
+    // Use appropriate reset time based on environment
+    const resetTime = IS_DEVELOPMENT ? 60000 : 24 * 60 * 60 * 1000; // 1 min or 24 hours
     return {
       success: true,
       limit: RATE_LIMIT_REQUESTS,
       remaining: RATE_LIMIT_REQUESTS,
-      reset: Date.now() + 60000,
+      reset: Date.now() + resetTime,
     };
   }
 }
