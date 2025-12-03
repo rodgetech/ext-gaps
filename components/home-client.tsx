@@ -4,7 +4,15 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Sparkles, TrendingUp, Zap, AlertCircle, Clock, Twitter } from "lucide-react";
+import {
+  Search,
+  Sparkles,
+  TrendingUp,
+  Zap,
+  AlertCircle,
+  Clock,
+  Twitter,
+} from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 // Example extensions for quick testing
@@ -96,21 +104,19 @@ export function HomeClient({ recentExtensions }: HomeClientProps) {
           {/* Badge */}
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 text-sm text-primary">
             <Sparkles className="w-4 h-4" />
-            <span className="font-mono">Competitive Research Tool</span>
+            <span className="font-mono">Extension Insights</span>
           </div>
 
           {/* Title */}
-          <h1 className="text-5xl md:text-6xl lg:text-7xl font-normal tracking-tight">
+          <h1 className="text-5xl md:text-6xl lg:text-7xl font-normal tracking-tight leading-tight">
             Find the <span className="gradient-text italic">gaps</span>
             <br />
-            <span className="inline-flex items-center gap-3">
-              in Chrome extensions
+            in Chrome
+            <span className="inline-block mx-2 md:mx-3 align-[-0.15em]">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
-                width="56"
-                height="56"
                 viewBox="0 0 72 72"
-                className="inline-block flex-shrink-0 opacity-80 dark:opacity-70 align-middle"
+                className="w-[0.9em] h-[0.9em] opacity-90 dark:opacity-80"
               >
                 <circle cx="36" cy="36" r="28" fill="#b1cc33" />
                 <path
@@ -128,11 +134,15 @@ export function HomeClient({ recentExtensions }: HomeClientProps) {
                 <circle cx="36" cy="36" r="9" fill="#61b2e4" />
                 <g fill="none" stroke="#000" strokeWidth="2">
                   <circle cx="36" cy="36" r="28" />
-                  <path strokeLinecap="round" d="M36 26h23M44.66 41l-11.5 19.919M11.081 33.16L31 44.66" />
+                  <path
+                    strokeLinecap="round"
+                    d="M36 26h23M44.66 41l-11.5 19.919M11.081 33.16L31 44.66"
+                  />
                   <circle cx="36" cy="36" r="10" />
                 </g>
               </svg>
             </span>
+            extensions
           </h1>
 
           {/* Subtitle */}
@@ -240,16 +250,21 @@ export function HomeClient({ recentExtensions }: HomeClientProps) {
                         />
                       ) : (
                         <div className="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center flex-shrink-0">
-                          <span className="text-sm font-semibold text-primary">?</span>
+                          <span className="text-sm font-semibold text-primary">
+                            ?
+                          </span>
                         </div>
                       )}
                       <div className="flex flex-col items-start min-w-0 flex-1">
                         <span className="font-semibold text-base text-foreground group-hover:text-primary transition-colors line-clamp-1">
-                          {ext.extensionName || `Extension ${ext.extensionId.slice(0, 8)}...`}
+                          {ext.extensionName ||
+                            `Extension ${ext.extensionId.slice(0, 8)}...`}
                         </span>
                         {ext.negativeReviewCount > 0 && (
                           <span className="text-xs font-medium text-primary mt-0.5">
-                            {ext.negativeReviewCount} {ext.negativeReviewCount === 1 ? 'issue' : 'issues'} found
+                            {ext.negativeReviewCount}{" "}
+                            {ext.negativeReviewCount === 1 ? "issue" : "issues"}{" "}
+                            found
                           </span>
                         )}
                       </div>
@@ -295,4 +310,3 @@ export function HomeClient({ recentExtensions }: HomeClientProps) {
     </div>
   );
 }
-
