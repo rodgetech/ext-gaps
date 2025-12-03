@@ -86,30 +86,6 @@ export async function POST(
   request: NextRequest
 ): Promise<NextResponse<AnalyzeApiResponse>> {
   try {
-    // Check rate limit
-    const clientIp = getClientIp(request);
-    const rateLimitResult = await checkRateLimit(clientIp);
-
-    if (!rateLimitResult.success) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: `Rate limit exceeded. Please try again in ${Math.ceil(
-            (rateLimitResult.reset - Date.now()) / 1000
-          )} seconds.`,
-          code: "RATE_LIMITED",
-        },
-        {
-          status: 429,
-          headers: {
-            "X-RateLimit-Limit": rateLimitResult.limit.toString(),
-            "X-RateLimit-Remaining": rateLimitResult.remaining.toString(),
-            "X-RateLimit-Reset": rateLimitResult.reset.toString(),
-          },
-        }
-      );
-    }
-
     // Parse request body
     const body = (await request.json()) as AnalyzeRequest;
     const { extensionInput } = body;
@@ -162,6 +138,30 @@ export async function POST(
           fromCache: true,
         },
       });
+    }
+
+    // Rate limit check - only enforce for non-cached requests that will make external API calls
+    const clientIp = getClientIp(request);
+    const rateLimitResult = await checkRateLimit(clientIp);
+
+    if (!rateLimitResult.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Rate limit exceeded. Please try again in ${Math.ceil(
+            (rateLimitResult.reset - Date.now()) / 1000
+          )} seconds.`,
+          code: "RATE_LIMITED",
+        },
+        {
+          status: 429,
+          headers: {
+            "X-RateLimit-Limit": rateLimitResult.limit.toString(),
+            "X-RateLimit-Remaining": rateLimitResult.remaining.toString(),
+            "X-RateLimit-Reset": rateLimitResult.reset.toString(),
+          },
+        }
+      );
     }
 
     // Try to get reviews - first via internal API, then fallback to Firecrawl
