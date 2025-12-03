@@ -30,9 +30,7 @@ export interface RecentExtension {
  *
  * @param extensionId - The Chrome extension ID to track
  */
-export async function addRecentExtension(
-  extensionId: string
-): Promise<void> {
+export async function addRecentExtension(extensionId: string): Promise<void> {
   try {
     const redis = getRedisClient();
     const score = Date.now();
@@ -72,23 +70,15 @@ export async function getRecentExtensions(
   try {
     const redis = getRedisClient();
 
-    // Get the total count first
-    const count = await redis.zcard(RECENT_EXTENSIONS_KEY);
-    if (count === 0) {
-      return [];
-    }
-
-    // Calculate start index (we want the most recent, so highest scores)
     // Fetch more than limit to account for cache misses
-    const fetchLimit = Math.min(limit * 2, count);
-    const start = Math.max(0, count - fetchLimit);
+    const fetchLimit = limit * 2;
 
     // Get extension IDs from the sorted set (highest scores = most recent)
-    // Using zrange with rev option to get highest scores first
+    // With rev: true, index 0 = highest score (most recent), index 1 = second highest, etc.
     const extensionIds = await redis.zrange<string[]>(
       RECENT_EXTENSIONS_KEY,
-      start,
-      count - 1,
+      0,
+      fetchLimit - 1,
       {
         rev: true, // Reverse to get highest scores first (most recent)
       }
@@ -127,4 +117,3 @@ export async function getRecentExtensions(
     return [];
   }
 }
-

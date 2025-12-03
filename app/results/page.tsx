@@ -2,9 +2,9 @@
 
 import { useEffect, useState, Suspense, useCallback } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -18,11 +18,13 @@ import {
   MessageSquare,
   Database,
   Download,
+  Info,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import type {
   AnalyzeResponse,
   AnalyzeErrorResponse,
+  OpportunityScoreData,
 } from "@/app/api/analyze/route";
 import { getTimeAgo } from "@/lib/cache";
 import { buildExtensionUrl } from "@/lib/extensionId";
@@ -48,6 +50,156 @@ function ExtensionIcon({ icon }: { icon: string | null }) {
       onError={() => setHasError(true)}
       referrerPolicy="no-referrer"
     />
+  );
+}
+
+/**
+ * Opportunity Chart Component
+ * Displays the opportunity score and its component drivers
+ */
+function OpportunityChart({
+  opportunity,
+}: {
+  opportunity: OpportunityScoreData;
+}) {
+  const getScoreColor = (score: number) => {
+    if (score >= 70) return "text-green-600 dark:text-green-400";
+    if (score >= 40) return "text-orange-600 dark:text-orange-400";
+    return "text-red-600 dark:text-red-400";
+  };
+
+  const getLabelColor = (label: string) => {
+    if (label === "high") return "text-green-600 dark:text-green-400";
+    if (label === "medium") return "text-orange-600 dark:text-orange-400";
+    return "text-red-600 dark:text-red-400";
+  };
+
+  const getConfidenceLabel = (confidence: number) => {
+    if (confidence >= 70) return "High confidence";
+    if (confidence >= 40) return "Medium confidence";
+    return "Low confidence";
+  };
+
+  const getConfidenceColor = (confidence: number) => {
+    if (confidence >= 70) return "text-green-600 dark:text-green-400";
+    if (confidence >= 40) return "text-orange-600 dark:text-orange-400";
+    return "text-red-600 dark:text-red-400";
+  };
+
+  return (
+    <Card className="border-border/50 shadow-sm">
+      <CardContent className="p-6 md:p-8">
+        <div className="mb-6 pb-6 border-b border-border/50">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h2 className="text-xl font-serif font-medium text-foreground mb-1">
+                Opportunity Score
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Derived from user complaints, not installs or revenue
+              </p>
+            </div>
+            <div className="text-right">
+              <div
+                className={`text-4xl font-bold ${getScoreColor(opportunity.score)}`}
+              >
+                {Math.round(opportunity.score)}
+              </div>
+              <div
+                className={`text-sm font-medium capitalize ${getLabelColor(opportunity.label)}`}
+              >
+                {opportunity.label} opportunity
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Driver bars */}
+        <div className="space-y-4 mb-6">
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-sm font-medium text-foreground">
+                Pain Density
+              </span>
+              <span className="text-sm text-muted-foreground">
+                {opportunity.painDensity}/100
+              </span>
+            </div>
+            <Progress value={opportunity.painDensity} />
+            <p className="text-xs text-muted-foreground mt-1">
+              Ratio of negative to total reviews
+            </p>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-sm font-medium text-foreground">
+                Severity
+              </span>
+              <span className="text-sm text-muted-foreground">
+                {opportunity.severity}/100
+              </span>
+            </div>
+            <Progress value={opportunity.severity} />
+            <p className="text-xs text-muted-foreground mt-1">
+              How badly complaints affect users
+            </p>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-sm font-medium text-foreground">
+                Recency
+              </span>
+              <span className="text-sm text-muted-foreground">
+                {opportunity.recency}/100
+              </span>
+            </div>
+            <Progress value={opportunity.recency} />
+            <p className="text-xs text-muted-foreground mt-1">
+              How recent the complaints are
+            </p>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-sm font-medium text-foreground">
+                Volume
+              </span>
+              <span className="text-sm text-muted-foreground">
+                {opportunity.volume}/100
+              </span>
+            </div>
+            <Progress value={opportunity.volume} />
+            <p className="text-xs text-muted-foreground mt-1">
+              Amount of review data available
+            </p>
+          </div>
+        </div>
+
+        {/* Confidence and explanation */}
+        <div className="pt-4 border-t border-border/50">
+          <div className="flex items-start gap-3">
+            <Info className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
+            <div className="flex-1">
+              <div className="flex items-center gap-2 mb-1">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Confidence:
+                </span>
+                <span
+                  className={`text-xs font-medium ${getConfidenceColor(opportunity.confidence)}`}
+                >
+                  {getConfidenceLabel(opportunity.confidence)}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                {opportunity.explanation}
+              </p>
+            </div>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -239,13 +391,13 @@ function ResultsContent() {
         </div>
         <div className="max-w-5xl mx-auto px-4 py-12">
           {/* Back button */}
-          <Link
-            href="/"
+          <button
+            onClick={() => { window.location.href = "/"; }}
             className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-8"
           >
             <ArrowLeft className="w-4 h-4" />
             Back to search
-          </Link>
+          </button>
 
           <div className="grid lg:grid-cols-[280px_1fr] gap-8 items-start">
             {/* Sidebar Skeleton */}
@@ -326,13 +478,13 @@ function ResultsContent() {
         </div>
         <div className="max-w-3xl mx-auto px-4 py-12">
           {/* Back button */}
-          <Link
-            href="/"
+          <button
+            onClick={() => { window.location.href = "/"; }}
             className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-8"
           >
             <ArrowLeft className="w-4 h-4" />
             Back to search
-          </Link>
+          </button>
 
           {/* Error card */}
           <Card className="border-destructive/50">
@@ -347,7 +499,7 @@ function ResultsContent() {
                   <RefreshCw className="w-4 h-4 mr-2" />
                   Try Again
                 </Button>
-                <Button onClick={() => router.push("/")} variant="ghost">
+                <Button onClick={() => { window.location.href = "/"; }} variant="ghost">
                   Search Another Extension
                 </Button>
               </div>
@@ -465,13 +617,13 @@ function ResultsContent() {
 
         <div className="max-w-5xl mx-auto px-4 py-12">
           {/* Back button */}
-          <Link
-            href="/"
+          <button
+            onClick={() => { window.location.href = "/"; }}
             className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-8"
           >
             <ArrowLeft className="w-4 h-4" />
             Back to search
-          </Link>
+          </button>
 
           <div className="grid lg:grid-cols-[280px_1fr] gap-8 items-start">
             {/* Sidebar - Meta Info */}
@@ -543,7 +695,10 @@ function ResultsContent() {
                   </div>
 
                   <Button
-                    onClick={() => router.push("/")}
+                    onClick={() => {
+                      // Use hard navigation to force fresh data fetch for recent extensions
+                      window.location.href = "/";
+                    }}
                     variant="ghost"
                     className="w-full text-muted-foreground hover:text-foreground"
                   >
@@ -555,6 +710,11 @@ function ResultsContent() {
 
             {/* Main Content - Report */}
             <div className="space-y-6">
+              {/* Opportunity Chart */}
+              {data.opportunity && (
+                <OpportunityChart opportunity={data.opportunity} />
+              )}
+
               {/* Opportunities Highlight - Executive Summary Style */}
               {opportunitiesHighlight && (
                 <div className="p-8 bg-card border border-primary/20 rounded-xl shadow-sm relative overflow-hidden ring-1 ring-primary/10">

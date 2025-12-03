@@ -29,6 +29,7 @@ import {
 import {
   generateReviewSummary,
   generatePositiveMessage,
+  generateOpportunityScore,
 } from "@/lib/summarizer";
 import { checkRateLimit, getClientIp } from "@/lib/ratelimit";
 import {
@@ -54,6 +55,17 @@ export interface ReviewData {
   text: string;
 }
 
+export interface OpportunityScoreData {
+  score: number;
+  label: "low" | "medium" | "high";
+  painDensity: number;
+  severity: number;
+  recency: number;
+  volume: number;
+  confidence: number;
+  explanation: string;
+}
+
 export interface AnalyzeResponse {
   success: true;
   data: {
@@ -66,6 +78,7 @@ export interface AnalyzeResponse {
     reviews: ReviewData[];
     analyzedAt: string;
     fromCache: boolean;
+    opportunity?: OpportunityScoreData;
   };
 }
 
@@ -136,6 +149,7 @@ export async function POST(
           reviews: cached.reviews,
           analyzedAt: cached.analyzedAt,
           fromCache: true,
+          opportunity: cached.opportunity,
         },
       });
     }
@@ -242,11 +256,13 @@ export async function POST(
 
     let summaryText: string;
     let analyzedAt: string;
+    let opportunityScore: OpportunityScoreData | undefined;
 
     if (negativeReviews.length === 0) {
       // No negative reviews - generate positive message
       summaryText = generatePositiveMessage(extensionName);
       analyzedAt = new Date().toISOString();
+      // No opportunity score for extensions with no negative reviews
     } else {
       // Generate LLM summary
       const summaryResult = await generateReviewSummary(
@@ -267,6 +283,33 @@ export async function POST(
 
       summaryText = summaryResult.summary.summaryText;
       analyzedAt = summaryResult.summary.generatedAt;
+
+      // Generate opportunity score
+      const opportunityResult = await generateOpportunityScore(
+        negativeReviews,
+        totalReviewCount,
+        negativeReviews.length,
+        summaryResult.summary.structured,
+        extensionName
+      );
+
+      if (opportunityResult.success) {
+        opportunityScore = {
+          score: opportunityResult.opportunity.score,
+          label: opportunityResult.opportunity.label,
+          painDensity: opportunityResult.opportunity.painDensity,
+          severity: opportunityResult.opportunity.severity,
+          recency: opportunityResult.opportunity.recency,
+          volume: opportunityResult.opportunity.volume,
+          confidence: opportunityResult.opportunity.confidence,
+          explanation: opportunityResult.opportunity.explanation,
+        };
+      } else {
+        // Log error but don't fail the entire request
+        log.error("Analyze", "Failed to generate opportunity score", {
+          error: opportunityResult.error,
+        });
+      }
     }
 
     // Log which method was used (always shown - useful for monitoring)
@@ -292,6 +335,7 @@ export async function POST(
         text: r.text,
       })),
       analyzedAt,
+      opportunity: opportunityScore,
     };
 
     // Cache the result (don't await - fire and forget)
@@ -317,6 +361,7 @@ export async function POST(
         })),
         analyzedAt,
         fromCache: false,
+        opportunity: opportunityScore,
       },
     });
   } catch (error) {

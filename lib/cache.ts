@@ -20,6 +20,17 @@ export interface CachedReview {
   text: string;
 }
 
+export interface CachedOpportunityScore {
+  score: number;
+  label: "low" | "medium" | "high";
+  painDensity: number;
+  severity: number;
+  recency: number;
+  volume: number;
+  confidence: number;
+  explanation: string;
+}
+
 export interface CachedAnalysis {
   extensionId: string;
   extensionName: string | null;
@@ -29,6 +40,7 @@ export interface CachedAnalysis {
   negativeReviewCount: number;
   reviews: CachedReview[];
   analyzedAt: string; // ISO timestamp
+  opportunity?: CachedOpportunityScore; // Optional for backward compatibility
 }
 
 /**
