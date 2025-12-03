@@ -37,6 +37,7 @@ import {
   CWSReview,
 } from "@/lib/chromeStoreApi";
 import { log } from "@/lib/logger";
+import { addRecentExtension } from "@/lib/recentExtensions";
 
 // Feature flag to enable/disable the internal API
 // Set USE_CWS_INTERNAL_API=true to enable
@@ -144,6 +145,9 @@ export async function POST(
     const cached = await getCachedAnalysis(extensionId);
 
     if (cached) {
+      // Track as recent extension (don't await - fire and forget)
+      addRecentExtension(extensionId);
+
       return NextResponse.json({
         success: true,
         data: {
@@ -292,6 +296,9 @@ export async function POST(
 
     // Cache the result (don't await - fire and forget)
     setCachedAnalysis(extensionId, cacheData);
+
+    // Track as recent extension (don't await - fire and forget)
+    addRecentExtension(extensionId);
 
     return NextResponse.json({
       success: true,
