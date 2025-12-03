@@ -4,7 +4,7 @@ import { useEffect, useState, Suspense, useCallback } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -48,6 +48,85 @@ function ExtensionIcon({ icon }: { icon: string | null }) {
       onError={() => setHasError(true)}
       referrerPolicy="no-referrer"
     />
+  );
+}
+
+function SummaryText({ content }: { content: string }) {
+  return (
+    <>
+      {content.split("\n").map((paragraph, index) => {
+        // Handle markdown-style headers (any number of #)
+        const headerMatch = paragraph.match(/^(#{1,6})\s+(.+)$/);
+        if (headerMatch) {
+          const level = headerMatch[1].length;
+          const text = headerMatch[2];
+
+          if (level <= 2) {
+            return (
+              <h2
+                key={index}
+                className="text-lg font-semibold mt-6 mb-3 text-primary break-inside-avoid-column"
+              >
+                {formatBoldText(text)}
+              </h2>
+            );
+          }
+          return (
+            <h3
+              key={index}
+              className="text-base font-semibold mt-5 mb-2 text-primary break-inside-avoid-column"
+            >
+              {formatBoldText(text)}
+            </h3>
+          );
+        }
+
+        // Handle bold headers like **Header**
+        if (
+          paragraph.startsWith("**") &&
+          paragraph.endsWith("**") &&
+          !paragraph.slice(2, -2).includes("**")
+        ) {
+          return (
+            <h3
+              key={index}
+              className="text-base font-semibold mt-5 mb-2 text-primary break-inside-avoid-column"
+            >
+              {paragraph.slice(2, -2)}
+            </h3>
+          );
+        }
+
+        // Handle list items
+        if (paragraph.startsWith("- ") || paragraph.startsWith("* ")) {
+          return (
+            <li key={index} className="ml-4 mb-2 list-disc">
+              {formatBoldText(paragraph.slice(2))}
+            </li>
+          );
+        }
+        if (/^\d+\.\s/.test(paragraph)) {
+          return (
+            <li key={index} className="ml-4 mb-2 list-decimal">
+              {formatBoldText(paragraph.replace(/^\d+\.\s/, ""))}
+            </li>
+          );
+        }
+
+        // Regular paragraphs
+        if (paragraph.trim()) {
+          return (
+            <p
+              key={index}
+              className="mb-4 leading-relaxed break-inside-avoid-column"
+            >
+              {formatBoldText(paragraph)}
+            </p>
+          );
+        }
+        return null;
+      })}
+    </>
   );
 }
 
@@ -110,7 +189,7 @@ function ResultsContent() {
         <div className="fixed top-4 right-4 z-20">
           <ThemeToggle />
         </div>
-        <div className="max-w-3xl mx-auto px-4 py-12">
+        <div className="max-w-5xl mx-auto px-4 py-12">
           {/* Back button */}
           <Link
             href="/"
@@ -120,36 +199,71 @@ function ResultsContent() {
             Back to search
           </Link>
 
-          {/* Loading card */}
-          <Card className="border-border/50">
-            <CardHeader className="space-y-4">
-              <div className="flex items-center gap-4">
-                <Skeleton className="w-12 h-12 rounded-lg" />
-                <div className="space-y-2 flex-1">
-                  <Skeleton className="h-6 w-48" />
-                  <Skeleton className="h-4 w-32" />
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="flex items-center gap-3 text-primary">
-                <div className="w-5 h-5 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
-                <span className="text-sm font-medium">
-                  Analyzing user feedback...
-                </span>
-              </div>
-              <div className="space-y-3">
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-3/4" />
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-5/6" />
-              </div>
-              <p className="text-sm text-muted-foreground">
-                This may take up to 20 seconds for new extensions...
-              </p>
-            </CardContent>
-          </Card>
+          <div className="grid lg:grid-cols-[280px_1fr] gap-8 items-start">
+            {/* Sidebar Skeleton */}
+            <div className="space-y-6">
+              <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
+                <CardContent className="pt-6 space-y-6">
+                  <div className="flex items-center gap-4">
+                    <Skeleton className="w-12 h-12 rounded-lg" />
+                    <div className="space-y-2 flex-1">
+                      <Skeleton className="h-5 w-32" />
+                      <Skeleton className="h-3 w-24" />
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 border-t border-border/50 pt-4">
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-full" />
+                  </div>
+
+                  <div className="border-t border-border/50 pt-4">
+                    <Skeleton className="h-16 w-full rounded-lg" />
+                  </div>
+
+                  <Skeleton className="h-10 w-full rounded-lg" />
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Main Content Skeleton */}
+            <div className="space-y-6">
+              {/* Analyzing indicator */}
+              <Card className="border-border/50 shadow-sm">
+                <CardContent className="p-8">
+                  <div className="flex items-center gap-3 text-primary mb-6">
+                    <div className="w-5 h-5 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+                    <span className="text-sm font-medium">
+                      Analyzing user feedback...
+                    </span>
+                  </div>
+                  <div className="space-y-3">
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-3/4" />
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-5/6" />
+                  </div>
+                  <p className="text-sm text-muted-foreground mt-6">
+                    This may take up to 20 seconds for new extensions...
+                  </p>
+                </CardContent>
+              </Card>
+
+              {/* Report skeleton */}
+              <Card className="border-border/50 shadow-sm">
+                <CardContent className="p-8 md:p-10">
+                  <div className="space-y-4">
+                    <Skeleton className="h-6 w-48" />
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-2/3" />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -201,12 +315,72 @@ function ResultsContent() {
     const extensionUrl = buildExtensionUrl(data.extensionId);
     const timeAgo = getTimeAgo(data.analyzedAt);
 
+    // Extract content that lives under the "Potential Opportunities" heading
+    const lines = data.summaryText.split("\n");
+
+    let opportunitiesHighlight = "";
+    let opportunitiesStartIndex = -1;
+    let opportunitiesEndIndex = -1;
+
+    // Find the start and end of the Potential Opportunities section
+    for (let i = 0; i < lines.length; i++) {
+      const trimmed = lines[i].trim();
+
+      // Look for the "Potential Opportunities" heading
+      if (
+        opportunitiesStartIndex === -1 &&
+        /Potential Opportunities/i.test(trimmed)
+      ) {
+        opportunitiesStartIndex = i;
+        continue;
+      }
+
+      // If we're collecting and hit another numbered section or heading, stop
+      if (opportunitiesStartIndex !== -1 && opportunitiesEndIndex === -1) {
+        if (/^(?:#{1,6}\s*|\d+\.\s+)\S+/.test(trimmed)) {
+          opportunitiesEndIndex = i;
+          break;
+        }
+      }
+    }
+
+    // If we found the start but no end, it goes to the end of the document
+    if (opportunitiesStartIndex !== -1 && opportunitiesEndIndex === -1) {
+      opportunitiesEndIndex = lines.length;
+    }
+
+    // Extract the opportunities content (excluding the header line itself)
+    if (opportunitiesStartIndex !== -1) {
+      const contentLines = lines.slice(
+        opportunitiesStartIndex + 1,
+        opportunitiesEndIndex
+      );
+      opportunitiesHighlight = contentLines.join("\n").trim();
+    }
+
+    // Build mainSummary WITHOUT the entire Potential Opportunities section
+    let mainSummary = "";
+    if (opportunitiesStartIndex !== -1) {
+      // Take everything before the opportunities section
+      const beforeLines = lines.slice(0, opportunitiesStartIndex);
+      // Take everything after (if there's a next section)
+      const afterLines =
+        opportunitiesEndIndex < lines.length
+          ? lines.slice(opportunitiesEndIndex)
+          : [];
+
+      mainSummary = [...beforeLines, ...afterLines].join("\n").trim();
+    } else {
+      // No opportunities section found, use the whole summary
+      mainSummary = data.summaryText;
+    }
+
     return (
       <div className="min-h-screen bg-background">
         <div className="fixed top-4 right-4 z-20">
           <ThemeToggle />
         </div>
-        <div className="max-w-3xl mx-auto px-4 py-12">
+        <div className="max-w-5xl mx-auto px-4 py-12">
           {/* Back button */}
           <Link
             href="/"
@@ -216,149 +390,131 @@ function ResultsContent() {
             Back to search
           </Link>
 
-          {/* Results card */}
-          <Card className="border-border/50 mb-6">
-            <CardHeader className="space-y-4">
-              {/* Extension info */}
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex items-center gap-4">
-                  <ExtensionIcon icon={data.extensionIcon} />
-                  <div>
-                    <h1 className="text-xl font-medium">
-                      {data.extensionName || "Chrome Extension"}
-                    </h1>
-                    <a
-                      href={extensionUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-sm text-muted-foreground hover:text-primary transition-colors inline-flex items-center gap-1"
+          <div className="grid lg:grid-cols-[280px_1fr] gap-8 items-start">
+            {/* Sidebar - Meta Info */}
+            <div className="space-y-6 lg:sticky lg:top-8">
+              <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
+                <CardContent className="pt-6 space-y-6">
+                  <div className="flex items-center gap-4">
+                    <ExtensionIcon icon={data.extensionIcon} />
+                    <div className="min-w-0">
+                      <h1
+                        className="font-medium truncate"
+                        title={data.extensionName || "Chrome Extension"}
+                      >
+                        {data.extensionName || "Chrome Extension"}
+                      </h1>
+                      <a
+                        href={extensionUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-muted-foreground hover:text-primary transition-colors inline-flex items-center gap-1 truncate max-w-full"
+                      >
+                        View in Chrome Web Store
+                        <ExternalLink className="w-3 h-3 flex-shrink-0" />
+                      </a>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 text-sm border-t border-border/50 pt-4">
+                    <div className="flex items-center gap-2 text-muted-foreground">
+                      <Clock className="w-4 h-4 text-primary/60" />
+                      <span>Analyzed {timeAgo}</span>
+                    </div>
+                    {fromCache && (
+                      <div className="flex items-center gap-2 text-muted-foreground">
+                        <Database className="w-4 h-4 text-primary/60" />
+                        <span>From cache</span>
+                      </div>
+                    )}
+                    <div className="flex items-center gap-2 text-muted-foreground">
+                      <CheckCircle2 className="w-4 h-4 text-green-500" />
+                      <span>Analysis complete</span>
+                    </div>
+                  </div>
+
+                  <div className="border-t border-border/50 pt-4">
+                    <ReviewsModal
+                      reviews={data.reviews}
+                      negativeReviewCount={data.negativeReviewCount}
                     >
-                      View in Chrome Web Store
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
+                      <Button
+                        variant="outline"
+                        className="w-full justify-start h-auto py-3 px-4"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="bg-primary/10 p-2 rounded-full">
+                            <MessageSquare className="w-4 h-4 text-primary" />
+                          </div>
+                          <div className="text-left">
+                            <div className="font-medium leading-none">
+                              {data.negativeReviewCount} Reviews
+                            </div>
+                            <div className="text-xs text-muted-foreground mt-1">
+                              See analyzed feedback
+                            </div>
+                          </div>
+                        </div>
+                      </Button>
+                    </ReviewsModal>
+                  </div>
+
+                  <Button
+                    onClick={() => router.push("/")}
+                    variant="ghost"
+                    className="w-full text-muted-foreground hover:text-foreground"
+                  >
+                    Analyze Another Extension
+                  </Button>
+                </CardContent>
+              </Card>
+
+              <div className="hidden lg:block">
+                <FeedbackForm extensionId={data.extensionId} />
+              </div>
+            </div>
+
+            {/* Main Content - Report */}
+            <div className="space-y-6">
+              {/* Opportunities Highlight - Executive Summary Style */}
+              {opportunitiesHighlight && (
+                <div className="p-8 bg-card border border-primary/20 rounded-xl shadow-sm relative overflow-hidden ring-1 ring-primary/10">
+                  <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-3xl -translate-y-32 translate-x-32" />
+
+                  <div className="mb-8 pb-6 border-b border-primary/10">
+                    <h2 className="text-2xl font-serif font-medium text-foreground">
+                      Market Gaps You Can Exploit
+                    </h2>
+                  </div>
+
+                  <div className="prose-summary text-foreground/90">
+                    <SummaryText content={opportunitiesHighlight} />
                   </div>
                 </div>
-              </div>
+              )}
 
-              {/* Meta info */}
-              <div className="flex flex-wrap gap-4 text-sm">
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <Clock className="w-4 h-4" />
-                  <span>Analyzed {timeAgo}</span>
-                </div>
-                {fromCache && (
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <Database className="w-4 h-4" />
-                    <span>From cache</span>
+              {/* Detailed Report Card */}
+              <Card className="border-border/50 shadow-sm">
+                <CardContent className="p-8 md:p-10">
+                  <div className="mb-8 pb-6 border-b border-border/50">
+                    <h2 className="text-2xl font-serif font-medium text-foreground">
+                      Detailed Analysis
+                    </h2>
+                    <p className="text-muted-foreground mt-2">
+                      Comprehensive breakdown of user feedback and pain points.
+                    </p>
                   </div>
-                )}
-                <ReviewsModal
-                  reviews={data.reviews}
-                  negativeReviewCount={data.negativeReviewCount}
-                >
-                  <button className="flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors cursor-pointer">
-                    <MessageSquare className="w-4 h-4" />
-                    <span className="underline underline-offset-2 decoration-dashed">
-                      {data.negativeReviewCount} negative reviews analyzed
-                    </span>
-                  </button>
-                </ReviewsModal>
+
+                  <div className="prose-summary text-foreground/90 max-w-none">
+                    <SummaryText content={mainSummary} />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <div className="lg:hidden">
+                <FeedbackForm extensionId={data.extensionId} />
               </div>
-            </CardHeader>
-
-            <CardContent>
-              {/* Success indicator */}
-              <div className="flex items-center gap-2 mb-6 text-sm">
-                <CheckCircle2 className="w-4 h-4 text-green-500" />
-                <span className="text-muted-foreground">Analysis complete</span>
-              </div>
-
-              {/* Summary content */}
-              <div className="prose-summary text-foreground">
-                {data.summaryText.split("\n").map((paragraph, index) => {
-                  // Handle markdown-style headers (any number of #)
-                  const headerMatch = paragraph.match(/^(#{1,6})\s+(.+)$/);
-                  if (headerMatch) {
-                    const level = headerMatch[1].length;
-                    const text = headerMatch[2];
-
-                    if (level <= 2) {
-                      return (
-                        <h2
-                          key={index}
-                          className="text-lg font-semibold mt-6 mb-3 text-primary"
-                        >
-                          {formatBoldText(text)}
-                        </h2>
-                      );
-                    }
-                    return (
-                      <h3
-                        key={index}
-                        className="text-base font-semibold mt-5 mb-2 text-primary"
-                      >
-                        {formatBoldText(text)}
-                      </h3>
-                    );
-                  }
-
-                  // Handle bold headers like **Header**
-                  if (
-                    paragraph.startsWith("**") &&
-                    paragraph.endsWith("**") &&
-                    !paragraph.slice(2, -2).includes("**")
-                  ) {
-                    return (
-                      <h3
-                        key={index}
-                        className="text-base font-semibold mt-5 mb-2 text-primary"
-                      >
-                        {paragraph.slice(2, -2)}
-                      </h3>
-                    );
-                  }
-
-                  // Handle list items
-                  if (
-                    paragraph.startsWith("- ") ||
-                    paragraph.startsWith("* ")
-                  ) {
-                    return (
-                      <li key={index} className="ml-4 mb-2 list-disc">
-                        {formatBoldText(paragraph.slice(2))}
-                      </li>
-                    );
-                  }
-                  if (/^\d+\.\s/.test(paragraph)) {
-                    return (
-                      <li key={index} className="ml-4 mb-2 list-decimal">
-                        {formatBoldText(paragraph.replace(/^\d+\.\s/, ""))}
-                      </li>
-                    );
-                  }
-
-                  // Regular paragraphs
-                  if (paragraph.trim()) {
-                    return (
-                      <p key={index} className="mb-4 leading-relaxed">
-                        {formatBoldText(paragraph)}
-                      </p>
-                    );
-                  }
-                  return null;
-                })}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Feedback section */}
-          <FeedbackForm extensionId={data.extensionId} />
-
-          {/* Action buttons */}
-          <div className="flex gap-3 mt-6">
-            <Button onClick={() => router.push("/")} variant="outline">
-              Analyze Another Extension
-            </Button>
+            </div>
           </div>
         </div>
       </div>
