@@ -17,6 +17,7 @@ import {
   RefreshCw,
   MessageSquare,
   Database,
+  Download,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import type {
@@ -25,7 +26,6 @@ import type {
 } from "@/app/api/analyze/route";
 import { getTimeAgo } from "@/lib/cache";
 import { buildExtensionUrl } from "@/lib/extensionId";
-import { FeedbackForm } from "@/components/feedback-form";
 import { ReviewsModal } from "@/components/reviews-modal";
 
 /** Extension icon with fallback for when external URLs fail to load */
@@ -139,6 +139,7 @@ function ResultsContent() {
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<AnalyzeResponse["data"] | null>(null);
   const [fromCache, setFromCache] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
 
   /** Shared analyze function used by both initial load and retry */
   const runAnalyze = useCallback(async () => {
@@ -181,6 +182,53 @@ function ResultsContent() {
   }, [extensionInput, router, runAnalyze]);
 
   const handleRetry = () => runAnalyze();
+
+  const handleDownloadReport = useCallback(() => {
+    if (!data || isDownloading) return;
+
+    setIsDownloading(true);
+
+    // Create markdown content with optional header
+    let markdownContent = "";
+
+    if (data.extensionName) {
+      markdownContent = `# Extension Gap Report: ${data.extensionName}\n\n`;
+    } else {
+      markdownContent = `# Extension Gap Report\n\n`;
+    }
+
+    markdownContent += data.summaryText;
+
+    // Create blob and download
+    const blob = new Blob([markdownContent], { type: "text/markdown" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+
+    // Sanitize extension name for filename
+    const sanitizedName = data.extensionName
+      ? data.extensionName
+          .replace(/[^a-z0-9]/gi, "-")
+          .toLowerCase()
+          .replace(/-+/g, "-")
+          .replace(/^-|-$/g, "")
+      : "extension";
+
+    link.download = `${sanitizedName}-gap-report.md`;
+    link.style.display = "none";
+    document.body.appendChild(link);
+
+    // Use requestAnimationFrame to ensure DOM is ready before clicking
+    requestAnimationFrame(() => {
+      link.click();
+      // Clean up after a short delay to ensure download starts
+      setTimeout(() => {
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        setIsDownloading(false);
+      }, 200);
+    });
+  }, [data, isDownloading]);
 
   // Loading state
   if (isLoading) {
@@ -380,6 +428,41 @@ function ResultsContent() {
         <div className="fixed top-4 right-4 z-20">
           <ThemeToggle />
         </div>
+
+        {/* Chrome logo - bottom left corner */}
+        <div className="fixed bottom-0 left-0 z-0 pointer-events-none opacity-15 dark:opacity-10 -translate-x-[30%] translate-y-[30%]">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="200"
+            height="200"
+            viewBox="0 0 72 72"
+            className="drop-shadow-lg"
+          >
+            <circle cx="36" cy="36" r="28" fill="#b1cc33" />
+            <path
+              fill="#fcea2b"
+              fillRule="evenodd"
+              d="m34.312 27.158l.008.047a9 9 0 0 1 9.327 13.369L30.386 63.542C41.828 65.821 53.943 60.74 60.1 50.074c4.21-7.291 4.767-15.688 2.24-23.074H36q-.867.001-1.688.158"
+              clipRule="evenodd"
+            />
+            <path
+              fill="#ea5a47"
+              fillRule="evenodd"
+              d="M27 43.5L8.202 32.617C9.872 18.748 21.681 8 36 8c12.316 0 22.774 7.951 26.522 19H36a9 9 0 0 0-6.914 14.762z"
+              clipRule="evenodd"
+            />
+            <circle cx="36" cy="36" r="9" fill="#61b2e4" />
+            <g fill="none" stroke="#000" strokeWidth="2">
+              <circle cx="36" cy="36" r="28" />
+              <path
+                strokeLinecap="round"
+                d="M36 26h23M44.66 41l-11.5 19.919M11.081 33.16L31 44.66"
+              />
+              <circle cx="36" cy="36" r="10" />
+            </g>
+          </svg>
+        </div>
+
         <div className="max-w-5xl mx-auto px-4 py-12">
           {/* Back button */}
           <Link
@@ -468,10 +551,6 @@ function ResultsContent() {
                   </Button>
                 </CardContent>
               </Card>
-
-              <div className="hidden lg:block">
-                <FeedbackForm extensionId={data.extensionId} />
-              </div>
             </div>
 
             {/* Main Content - Report */}
@@ -479,12 +558,25 @@ function ResultsContent() {
               {/* Opportunities Highlight - Executive Summary Style */}
               {opportunitiesHighlight && (
                 <div className="p-8 bg-card border border-primary/20 rounded-xl shadow-sm relative overflow-hidden ring-1 ring-primary/10">
-                  <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-3xl -translate-y-32 translate-x-32" />
+                  <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-3xl -translate-y-32 translate-x-32 pointer-events-none" />
 
-                  <div className="mb-8 pb-6 border-b border-primary/10">
+                  <div className="mb-8 pb-6 border-b border-primary/10 flex items-center justify-between gap-4">
                     <h2 className="text-2xl font-serif font-medium text-foreground">
                       Market Gaps You Can Exploit
                     </h2>
+                    <Button
+                      onClick={handleDownloadReport}
+                      variant="outline"
+                      size="sm"
+                      className="gap-2 shrink-0 pointer-events-auto"
+                      disabled={isDownloading}
+                      type="button"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>
+                        {isDownloading ? "Downloading..." : "Download Report"}
+                      </span>
+                    </Button>
                   </div>
 
                   <div className="prose-summary text-foreground/90">
@@ -510,10 +602,6 @@ function ResultsContent() {
                   </div>
                 </CardContent>
               </Card>
-
-              <div className="lg:hidden">
-                <FeedbackForm extensionId={data.extensionId} />
-              </div>
             </div>
           </div>
         </div>
