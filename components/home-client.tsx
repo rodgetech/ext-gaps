@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Sparkles, TrendingUp, Zap, AlertCircle, Clock } from "lucide-react";
+import { Search, Sparkles, TrendingUp, Zap, AlertCircle, Clock, Twitter } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 // Example extensions for quick testing
@@ -72,16 +72,25 @@ export function HomeClient({ recentExtensions }: HomeClientProps) {
   };
 
   return (
-    <div className="min-h-screen grid-bg">
+    <div className="min-h-screen grid-bg flex flex-col">
       {/* Gradient overlay */}
       <div className="fixed inset-0 bg-gradient-to-br from-background via-background to-primary/5 pointer-events-none" />
 
-      {/* Theme toggle */}
-      <div className="fixed top-4 right-4 z-20">
+      {/* Theme toggle and X link */}
+      <div className="fixed top-4 right-4 z-20 flex items-center gap-2">
+        <a
+          href="https://x.com/rodgetch"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center justify-center w-10 h-10 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-all"
+          aria-label="Follow @rodgetch on X"
+        >
+          <Twitter className="h-5 w-5" />
+        </a>
         <ThemeToggle />
       </div>
 
-      <main className="relative z-10 flex flex-col items-center justify-center min-h-screen px-4 py-16">
+      <main className="relative z-10 flex flex-col items-center justify-center flex-1 px-4 py-16">
         {/* Hero Section */}
         <div className="max-w-2xl mx-auto text-center space-y-8">
           {/* Badge */}
@@ -282,11 +291,6 @@ export function HomeClient({ recentExtensions }: HomeClientProps) {
             </div>
           </div>
         </div>
-
-        {/* Footer */}
-        <footer className="absolute bottom-8 text-center text-sm text-muted-foreground">
-          <p>build with love by <a href="https://x.com/rodgetch" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">@rodgetch</a></p>
-        </footer>
       </main>
     </div>
   );
